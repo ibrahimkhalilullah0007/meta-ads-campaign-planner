@@ -41,9 +41,24 @@ Each objective carries its own sample assumptions for cost per one thousand impr
 1. Open a terminal in this project folder.
 2. Install the packages with `npm install`.
 3. Start the local site with `npm run dev` and open the address shown in the terminal.
-4. Check the code with `npm run lint` and `npm run format:check`.
+4. Check the code with `npm run lint` and `npm run format:check`, and run the automated tests with `npm test`.
 5. Create a production build with `npm run build`.
 6. Preview the production build with `npm run preview`.
+
+## Architecture
+
+1. `src/data.ts` holds the typed domain model: campaign, objective, status, placement, assumption and scenario types, the sample campaigns, the per objective assumptions and the pure estimate function. All summary numbers on the page are computed from this model at render time, never typed in by hand.
+2. `src/App.tsx` holds the interface and state: campaign list, saved plans, filters, sorting, the focus campaign, the funnel, the scenario comparison and the validated form. State persists to localStorage under versioned keys.
+3. `src/data.test.ts` holds the automated tests for the estimate maths, funnel ordering, scenario ordering and sample data integrity.
+4. `src/styles.css` holds a small hand written design system with colour variables, cards, table, funnel and chart styles, hover and focus states, and responsive breakpoints.
+
+Key decisions: the estimate logic is a pure function with no interface code, so it can be unit tested and reused. Assumptions live beside the objective they belong to and are printed on the page, so any number can be traced back to its inputs. Scenarios are data, not hard coded panels, so a fourth scenario is one new entry. No chart library is used: the funnel and budget chart are drawn with CSS widths computed from the data, which keeps the bundle light.
+
+Honest limitations: this is a planning tool with sample data, not a connection to a real ad account. There is no authentication, no hosted database and no live Ads Manager data, and estimates cannot predict real auction results. A production version would add account sign in, a hosted database for shared plans, server side storage with backups, and a read only connection to real campaign data so plans could be compared with actual delivery.
+
+## Tests
+
+Run the automated tests with `npm test`. The suite covers the full funnel calculation against the stated assumptions, funnel step ordering for every sample campaign, budget scaling, objective differences, scenario ordering, base plan equivalence, sample data integrity and number formatting.
 
 ## Honest sample data note
 

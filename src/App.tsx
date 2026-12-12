@@ -6,6 +6,7 @@ import {
   money,
   objectives,
   placements,
+  scenarios,
   sampleCampaigns,
   statuses,
   type Campaign,
@@ -41,24 +42,6 @@ const emptyForm = {
   startLabel: "12 January 2027",
   creative: "",
 };
-
-const scenarios = [
-  {
-    name: "Careful",
-    summary: "Lower spend with softer response while you test the creative.",
-    scale: { budget: 0.65, cpm: 1.15, clickRate: 0.85, resultRate: 0.85 },
-  },
-  {
-    name: "Base plan",
-    summary: "The sample assumptions exactly as stated on this page.",
-    scale: { budget: 1, cpm: 1, clickRate: 1, resultRate: 1 },
-  },
-  {
-    name: "Growth push",
-    summary: "Higher spend with stronger response from proven creative.",
-    scale: { budget: 1.7, cpm: 0.94, clickRate: 1.12, resultRate: 1.08 },
-  },
-];
 
 export default function App() {
   const [campaigns, setCampaigns] = useState<Campaign[]>(() => load(campaignKey, sampleCampaigns));
