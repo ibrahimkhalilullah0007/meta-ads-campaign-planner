@@ -10,6 +10,16 @@ Live demo: https://meta-ads-campaign-planner.vercel.app
 
 You start with nine rich sample campaigns across sales, leads, traffic, engagement and awareness. Pick any campaign and the focus panel draws its estimated funnel from impressions through reach, clicks and landing views to the result that objective is built for. The same campaign is then priced at three levels of spend and response, so the trade off between a careful test, the base plan and a growth push is easy to defend. A chart compares planned budget by objective, and the summary header computes total spend, impressions, clicks, results and blended cost per result from the live campaign list.
 
+## Customer journey
+
+For a performance marketer planning Meta campaigns who wants to compare spend before money leaves the account.
+
+1. Pick a sample campaign or create one with an objective, status, daily budget, duration, audience, placement, start date and creative idea.
+2. Read the estimated funnel from impressions to people reached, link clicks, landing views and the estimated result, with every sample assumption printed beside it.
+3. Compare the careful test, the base plan and the growth push side by side, select the scenario you can defend, and check planned budget by objective.
+4. Refine the campaign library with search, status and objective filters and sorting, then inspect, edit or delete any campaign.
+5. Save the whole campaign list as a named plan in the browser, load or delete it later, or restore the sample campaigns. Estimates are sample planning figures, never a promise of results.
+
 ## Key features
 
 1. Dashboard summary header with numbers computed from the campaign data in code.

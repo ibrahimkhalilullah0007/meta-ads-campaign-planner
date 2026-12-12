@@ -14,6 +14,7 @@ import {
   type Placement,
   type Status,
 } from "./data";
+import { HowItWorks } from "./journey";
 
 type SavedPlan = { id: number; name: string; savedLabel: string; campaigns: Campaign[] };
 
@@ -53,7 +54,10 @@ export default function App() {
   const [sortBy, setSortBy] = useState("budget");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [touched, setTouched] = useState<Partial<Record<keyof typeof emptyForm, boolean>>>({});
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [confirmCampaignId, setConfirmCampaignId] = useState<number | null>(null);
+  const [confirmPlanId, setConfirmPlanId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [planName, setPlanName] = useState("");
   const [selectedScenario, setSelectedScenario] = useState("Base plan");
@@ -123,27 +127,55 @@ export default function App() {
       ]
     : [];
 
-  function validate(): string[] {
-    const next: string[] = [];
-    if (form.name.trim().length < 5) next.push("Enter a campaign name with at least five characters.");
+  function fieldErrors(): Partial<Record<keyof typeof emptyForm, string>> {
+    const next: Partial<Record<keyof typeof emptyForm, string>> = {};
+    if (form.name.trim().length < 5) next.name = "Enter a campaign name with at least five characters.";
     const daily = Number(form.dailyBudget);
     const days = Number(form.days);
     const size = Number(form.audienceSize);
     if (!Number.isFinite(daily) || daily < 1 || daily > 10000)
-      next.push("Enter a daily budget between 1 and 10000 dollars.");
-    if (!Number.isInteger(days) || days < 1 || days > 180) next.push("Enter a duration between 1 and 180 whole days.");
-    if (form.audience.trim().length < 12) next.push("Describe the audience in at least twelve characters.");
-    if (!Number.isFinite(size) || size < 1000) next.push("Enter an audience size of at least 1000 people.");
-    if (form.creative.trim().length < 10) next.push("Describe the creative idea in at least ten characters.");
-    if (form.startLabel.trim().length < 6) next.push("Enter a start date label such as 12 January 2027.");
+      next.dailyBudget = "Enter a daily budget between 1 and 10000 dollars.";
+    if (!Number.isInteger(days) || days < 1 || days > 180) next.days = "Enter a duration between 1 and 180 whole days.";
+    if (form.audience.trim().length < 12) next.audience = "Describe the audience in at least twelve characters.";
+    if (!Number.isFinite(size) || size < 1000) next.audienceSize = "Enter an audience size of at least 1000 people.";
+    if (form.creative.trim().length < 10) next.creative = "Describe the creative idea in at least ten characters.";
+    if (form.startLabel.trim().length < 6) next.startLabel = "Enter a start date label such as 12 January 2027.";
     return next;
+  }
+
+  const currentFieldErrors = fieldErrors();
+  const visibleFieldErrors = Object.fromEntries(
+    Object.entries(currentFieldErrors).filter(([field]) => submitAttempted || touched[field as keyof typeof emptyForm]),
+  ) as Partial<Record<keyof typeof emptyForm, string>>;
+
+  function markTouched(field: keyof typeof emptyForm) {
+    setTouched((current) => ({ ...current, [field]: true }));
+  }
+
+  function renderFieldError(field: keyof typeof emptyForm) {
+    const message = visibleFieldErrors[field];
+    if (!message) return null;
+    return (
+      <span className="fieldError" id={`campaignError-${field}`} role="alert">
+        {message}
+      </span>
+    );
+  }
+
+  function fieldDescribedBy(field: keyof typeof emptyForm, hintId?: string) {
+    if (visibleFieldErrors[field]) return `campaignError-${field}`;
+    return hintId;
   }
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    const nextErrors = validate();
-    setErrors(nextErrors);
-    if (nextErrors.length > 0) return;
+    const nextErrors = fieldErrors();
+    setSubmitAttempted(true);
+    const firstField = Object.keys(nextErrors)[0] as keyof typeof emptyForm | undefined;
+    if (firstField) {
+      document.getElementById(`campaignField-${firstField}`)?.focus();
+      return;
+    }
     const values = {
       name: form.name.trim(),
       objective: form.objective,
@@ -168,6 +200,8 @@ export default function App() {
     }
     setForm(emptyForm);
     setEditingId(null);
+    setTouched({});
+    setSubmitAttempted(false);
   }
 
   function startEdit(item: Campaign) {
@@ -185,7 +219,8 @@ export default function App() {
       startLabel: item.startLabel,
       creative: item.creative,
     });
-    setErrors([]);
+    setTouched({});
+    setSubmitAttempted(false);
     document.getElementById("campaignForm")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -195,6 +230,7 @@ export default function App() {
       setEditingId(null);
       setForm(emptyForm);
     }
+    setConfirmCampaignId(null);
     setNotice(item.name + " was deleted from your saved plan.");
   }
 
@@ -220,6 +256,22 @@ export default function App() {
     setSelectedId(plan.campaigns[0]?.id ?? 0);
     setNotice("Loaded the saved plan called " + plan.name + ".");
   }
+
+  function clearLibraryFilters() {
+    setQuery("");
+    setStatusFilter("All statuses");
+    setObjectiveFilter("All objectives");
+  }
+
+  const libraryChips: { label: string; clear: () => void }[] = [
+    ...(query.trim() !== "" ? [{ label: `Search: ${query.trim()}`, clear: () => setQuery("") }] : []),
+    ...(statusFilter !== "All statuses"
+      ? [{ label: `Status: ${statusFilter}`, clear: () => setStatusFilter("All statuses") }]
+      : []),
+    ...(objectiveFilter !== "All objectives"
+      ? [{ label: `Objective: ${objectiveFilter}`, clear: () => setObjectiveFilter("All objectives") }]
+      : []),
+  ];
 
   return (
     <div className="page">
@@ -277,6 +329,18 @@ export default function App() {
         </aside>
       </header>
 
+      <HowItWorks />
+
+      <nav className="sectionNav" aria-label="Planner sections">
+        <span className="sectionNavLabel">On this page</span>
+        <a href="#campaignFocus">Funnel and scenarios</a>
+        <a href="#savedPlans">Saved plans</a>
+        <a href="#campaignLibrary">Campaign library</a>
+        <a className="sectionNavPrimary" href="#campaignForm">
+          Create campaign
+        </a>
+      </nav>
+
       <section className="stats" aria-label="Computed summary">
         <article className="statCard">
           <span>Active campaigns</span>
@@ -305,13 +369,16 @@ export default function App() {
       </section>
 
       {notice ? (
-        <p className="notice" role="status">
-          {notice}
-        </p>
+        <div className="toast" role="status">
+          <p>{notice}</p>
+          <button type="button" onClick={() => setNotice("")}>
+            Dismiss
+          </button>
+        </div>
       ) : null}
 
       {selected && selectedEstimate ? (
-        <section className="panel focusPanel">
+        <section className="panel focusPanel anchorSection" id="campaignFocus">
           <div className="panelHead">
             <div>
               <p className="kicker">Campaign in focus</p>
@@ -452,14 +519,14 @@ export default function App() {
           </div>
         </section>
       ) : (
-        <section className="panel empty">
+        <section className="panel empty anchorSection" id="campaignFocus">
           <h2>No campaigns yet</h2>
           <p>Create your first campaign with the form below and the funnel will appear here.</p>
         </section>
       )}
 
       <main className="layout">
-        <section className="panel" id="campaignForm">
+        <section className="panel anchorSection" id="campaignForm">
           <h2>{editingId !== null ? "Edit campaign" : "Create campaign"}</h2>
           <p className="muted">
             Saved in this browser with localStorage. Nothing is sent to Meta and no real ad account is touched.
@@ -468,10 +535,19 @@ export default function App() {
             <label>
               Campaign name
               <input
+                id="campaignField-name"
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
+                onBlur={() => markTouched("name")}
                 placeholder="Example: Sample Summer Offer"
+                aria-invalid={Boolean(visibleFieldErrors.name)}
+                aria-describedby={fieldDescribedBy("name", "campaignHint-name")}
               />
+              {renderFieldError("name") ?? (
+                <span className="fieldHint" id="campaignHint-name">
+                  At least five characters. Make it easy to recognise later.
+                </span>
+              )}
             </label>
             <div className="twoCol">
               <label>
@@ -501,31 +577,58 @@ export default function App() {
               <label>
                 Daily budget in dollars
                 <input
+                  id="campaignField-dailyBudget"
                   type="number"
                   min="0"
                   value={form.dailyBudget}
                   onChange={(event) => setForm({ ...form, dailyBudget: event.target.value })}
+                  onBlur={() => markTouched("dailyBudget")}
+                  aria-invalid={Boolean(visibleFieldErrors.dailyBudget)}
+                  aria-describedby={fieldDescribedBy("dailyBudget", "campaignHint-dailyBudget")}
                 />
+                {renderFieldError("dailyBudget") ?? (
+                  <span className="fieldHint" id="campaignHint-dailyBudget">
+                    Total spend is the daily budget multiplied by the duration.
+                  </span>
+                )}
               </label>
               <label>
                 Duration in days
                 <input
+                  id="campaignField-days"
                   type="number"
                   min="0"
                   value={form.days}
                   onChange={(event) => setForm({ ...form, days: event.target.value })}
+                  onBlur={() => markTouched("days")}
+                  aria-invalid={Boolean(visibleFieldErrors.days)}
+                  aria-describedby={fieldDescribedBy("days", "campaignHint-days")}
                 />
+                {renderFieldError("days") ?? (
+                  <span className="fieldHint" id="campaignHint-days">
+                    Whole days, from 1 to 180.
+                  </span>
+                )}
               </label>
             </div>
             <div className="twoCol">
               <label>
                 Audience size
                 <input
+                  id="campaignField-audienceSize"
                   type="number"
                   min="0"
                   value={form.audienceSize}
                   onChange={(event) => setForm({ ...form, audienceSize: event.target.value })}
+                  onBlur={() => markTouched("audienceSize")}
+                  aria-invalid={Boolean(visibleFieldErrors.audienceSize)}
+                  aria-describedby={fieldDescribedBy("audienceSize", "campaignHint-audienceSize")}
                 />
+                {renderFieldError("audienceSize") ?? (
+                  <span className="fieldHint" id="campaignHint-audienceSize">
+                    At least 1000 people.
+                  </span>
+                )}
               </label>
               <label>
                 Placement
@@ -542,37 +645,55 @@ export default function App() {
             <label>
               Start date label
               <input
+                id="campaignField-startLabel"
                 value={form.startLabel}
                 onChange={(event) => setForm({ ...form, startLabel: event.target.value })}
+                onBlur={() => markTouched("startLabel")}
                 placeholder="Example: 12 January 2027"
+                aria-invalid={Boolean(visibleFieldErrors.startLabel)}
+                aria-describedby={fieldDescribedBy("startLabel")}
               />
+              {renderFieldError("startLabel")}
             </label>
             <label>
               Audience description
               <textarea
+                id="campaignField-audience"
                 rows={3}
                 value={form.audience}
                 onChange={(event) => setForm({ ...form, audience: event.target.value })}
+                onBlur={() => markTouched("audience")}
                 placeholder="Example: Parents aged 30 to 45 interested in family health"
+                aria-invalid={Boolean(visibleFieldErrors.audience)}
+                aria-describedby={fieldDescribedBy("audience", "campaignHint-audience")}
               />
+              {renderFieldError("audience") ?? (
+                <span className="fieldHint" id="campaignHint-audience">
+                  Say who they are and what they care about, in at least twelve characters.
+                </span>
+              )}
             </label>
             <label>
               Creative idea
               <textarea
+                id="campaignField-creative"
                 rows={2}
                 value={form.creative}
                 onChange={(event) => setForm({ ...form, creative: event.target.value })}
+                onBlur={() => markTouched("creative")}
                 placeholder="Example: Short video with one clear benefit and a booking call"
+                aria-invalid={Boolean(visibleFieldErrors.creative)}
+                aria-describedby={fieldDescribedBy("creative", "campaignHint-creative")}
               />
+              {renderFieldError("creative") ?? (
+                <span className="fieldHint" id="campaignHint-creative">
+                  One clear benefit works best. At least ten characters.
+                </span>
+              )}
             </label>
-            {errors.length > 0 ? (
+            {submitAttempted && Object.keys(currentFieldErrors).length > 0 ? (
               <div className="errors" role="alert">
-                <strong>Please fix these points:</strong>
-                <ol>
-                  {errors.map((error) => (
-                    <li key={error}>{error}</li>
-                  ))}
-                </ol>
+                <strong>Please fix the fields marked above, then save again.</strong>
               </div>
             ) : null}
             <div className="actions">
@@ -585,6 +706,8 @@ export default function App() {
                   onClick={() => {
                     setEditingId(null);
                     setForm(emptyForm);
+                    setTouched({});
+                    setSubmitAttempted(false);
                   }}
                 >
                   Cancel editing
@@ -594,7 +717,7 @@ export default function App() {
           </form>
         </section>
 
-        <section className="panel">
+        <section className="panel anchorSection" id="savedPlans">
           <h2>Saved plans</h2>
           <p className="muted">
             Snapshot the whole campaign list under a name, then load it again whenever you want to compare.
@@ -629,30 +752,35 @@ export default function App() {
                     </div>
                     <div className="actions">
                       <button onClick={() => loadPlan(plan)}>Load</button>
-                      <button
-                        className="danger"
-                        onClick={() => setPlans((current) => current.filter((row) => row.id !== plan.id))}
-                      >
-                        Delete
-                      </button>
+                      {confirmPlanId === plan.id ? (
+                        <span className="confirmRow">
+                          <span className="confirmText">Delete this plan?</span>
+                          <button
+                            className="danger"
+                            onClick={() => {
+                              setPlans((current) => current.filter((row) => row.id !== plan.id));
+                              setConfirmPlanId(null);
+                              setNotice("Saved plan deleted: " + plan.name + ".");
+                            }}
+                          >
+                            Confirm delete
+                          </button>
+                          <button onClick={() => setConfirmPlanId(null)}>Keep plan</button>
+                        </span>
+                      ) : (
+                        <button className="danger" onClick={() => setConfirmPlanId(plan.id)}>
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </article>
                 );
               })}
             </div>
           )}
-          <div className="guideBox">
-            <h3>How to read this planner</h3>
-            <ol>
-              <li>Pick the objective first, because it changes every sample assumption.</li>
-              <li>Check the funnel for weak steps before raising the budget.</li>
-              <li>Compare the three scenarios, then choose the spend you can defend.</li>
-              <li>Save the plan so the next version has something honest to beat.</li>
-            </ol>
-          </div>
         </section>
 
-        <section className="panel listPanel">
+        <section className="panel listPanel anchorSection" id="campaignLibrary">
           <div className="panelHead">
             <div>
               <h2>Campaign library</h2>
@@ -694,19 +822,31 @@ export default function App() {
             </div>
           </div>
 
+          {libraryChips.length > 0 ? (
+            <div className="filterChips" aria-label="Active library filters">
+              <span className="filterChipsLabel">Active filters</span>
+              {libraryChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  className="filterChip"
+                  onClick={chip.clear}
+                  aria-label={`Remove filter ${chip.label}`}
+                >
+                  {chip.label} <span aria-hidden="true">×</span>
+                </button>
+              ))}
+              <button type="button" className="filterChip filterChipClear" onClick={clearLibraryFilters}>
+                Clear all
+              </button>
+            </div>
+          ) : null}
+
           {filtered.length === 0 ? (
             <div className="empty">
               <h3>No campaigns match your filters</h3>
               <p>Clear the search and filters, or create a new campaign with the form above.</p>
-              <button
-                onClick={() => {
-                  setQuery("");
-                  setStatusFilter("All statuses");
-                  setObjectiveFilter("All objectives");
-                }}
-              >
-                Clear search and filters
-              </button>
+              <button onClick={clearLibraryFilters}>Clear search and filters</button>
             </div>
           ) : (
             <div className="tableWrap">
@@ -756,9 +896,19 @@ export default function App() {
                           <div className="rowActions">
                             <button onClick={() => setSelectedId(item.id)}>Inspect</button>
                             <button onClick={() => startEdit(item)}>Edit</button>
-                            <button className="danger" onClick={() => removeCampaign(item)}>
-                              Delete
-                            </button>
+                            {confirmCampaignId === item.id ? (
+                              <span className="confirmRow">
+                                <span className="confirmText">Delete this campaign?</span>
+                                <button className="danger" onClick={() => removeCampaign(item)}>
+                                  Confirm delete
+                                </button>
+                                <button onClick={() => setConfirmCampaignId(null)}>Keep</button>
+                              </span>
+                            ) : (
+                              <button className="danger" onClick={() => setConfirmCampaignId(item.id)}>
+                                Delete
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
