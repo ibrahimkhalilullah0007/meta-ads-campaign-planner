@@ -56,6 +56,7 @@ export default function App() {
   const [errors, setErrors] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const [planName, setPlanName] = useState("");
+  const [selectedScenario, setSelectedScenario] = useState("Base plan");
 
   useEffect(() => {
     localStorage.setItem(campaignKey, JSON.stringify(campaigns));
@@ -393,12 +394,20 @@ export default function App() {
                   const row = estimate(selected, scenario.scale);
                   return (
                     <article
-                      className={scenario.name === "Base plan" ? "scenario featured" : "scenario"}
+                      className={scenario.name === selectedScenario ? "scenario featured" : "scenario"}
                       key={scenario.name}
                     >
                       <span>{scenario.name}</span>
                       <strong>{money(row.totalBudget)}</strong>
                       <p>{scenario.summary}</p>
+                      <button
+                        type="button"
+                        className="scenarioSelect"
+                        aria-pressed={scenario.name === selectedScenario}
+                        onClick={() => setSelectedScenario(scenario.name)}
+                      >
+                        {scenario.name === selectedScenario ? "Selected scenario" : "Select this scenario"}
+                      </button>
                       <dl>
                         <div>
                           <dt>Impressions</dt>
